@@ -1,0 +1,20 @@
+title: Lateral Movement Between HQ and Station A
+id: 1003
+status: experimental
+description: Detects any traffic between HQ network and Station A network — should never happen due to segmentation
+author: Railway Digital Twin
+date: 2026/08/12
+tags:
+  - attack.lateral_movement
+  - attack.T1021
+logsource:
+  category: network
+  product: zeek
+detection:
+  selection:
+    source.ip|startswith: "172.18."
+    destination.ip|startswith: "172.19."
+  condition: selection
+falsepositives:
+  - None expected — this should never happen
+level: critical

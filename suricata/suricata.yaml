@@ -1,0 +1,34 @@
+%YAML 1.1
+---
+vars:
+  address-groups:
+    HOME_NET: "[172.18.0.0/16,172.19.0.0/16]"
+
+default-log-dir: /var/log/suricata/
+
+outputs:
+  - eve-log:
+      enabled: yes
+      filename: eve.json
+      types:
+        - alert
+        - dns
+        - http
+        - flow
+
+af-packet:
+  - interface: eth0
+  - interface: br-abc7178742be
+    checksum-checks: no
+    cluster-type: cluster_flow
+    defrag: yes
+
+rule-files:
+  - /etc/suricata/rules/railway.rules
+
+app-layer:
+  protocols:
+    http:
+      enabled: yes
+    dns:
+      enabled: yes

@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Railway Digital Twin — Build Tracker</title>
+<style>
+  :root {
+    --bg: #0B0E13;
+    --panel: #131922;
+    --panel-hi: #1B2330;
+    --line: #263042;
+    --text: #E7EAEE;
+    --text-mute: #8A93A3;
+    --signal-red: #E5484D;
+    --signal-amber: #F0A020;
+    --signal-green: #3FB950;
+    --accent: #5CC8FF;
+    --mono: 'JetBrains Mono', 'SF Mono', Consolas, monospace;
+    --display: 'Space Grotesk', 'Segoe UI', sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--display);
+    padding: 32px 16px 80px;
+    min-height: 100vh;
+  }
+  @font-face { font-family: 'Space Grotesk'; src: local('Space Grotesk'); }
+
+  .wrap { max-width: 760px; margin: 0 auto; }
+
+  header { margin-bottom: 28px; }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  h1 {
+    font-size: 26px;
+    margin: 0 0 6px;
+    letter-spacing: -0.01em;
+  }
+  .sub { color: var(--text-mute); font-size: 14px; }
+
+  /* Overall progress rail */
+  .rail-overall {
+    margin: 24px 0 36px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 18px 20px;
+  }
+  .rail-overall .row {
+    display: flex; justify-content: space-between; align-items: baseline;
+    margin-bottom: 10px;
+  }
+  .rail-overall .label { font-family: var(--mono); font-size: 12px; color: var(--text-mute); letter-spacing: 0.05em; }
+  .rail-overall .pct { font-family: var(--mono); font-size: 20px; color: var(--signal-green); }
+  .track {
+    position: relative;
+    height: 8px;
+    background: var(--line);
+    border-radius: 4px;
+    overflow: visible;
+  }
+  .track-fill {
+    position: absolute; left: 0; top: 0; height: 100%;
+    background: linear-gradient(90deg, var(--signal-amber), var(--signal-green));
+    border-radius: 4px;
+    transition: width 0.4s ease;
+  }
+  .train {
+    position: absolute; top: -7px;
+    transition: left 0.4s ease;
+    font-size: 18px;
+    transform: translateX(-50%);
+  }
+
+  /* Week / station card */
+  .station {
+    display: flex;
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+  .signal-col {
+    display: flex; flex-direction: column; align-items: center;
+    width: 22px; flex-shrink: 0; padding-top: 22px;
+  }
+  .signal-dot {
+    width: 14px; height: 14px; border-radius: 50%;
+    background: var(--signal-red);
+    box-shadow: 0 0 0 3px rgba(255,255,255,0.03);
+    transition: background 0.3s ease;
+    flex-shrink: 0;
+  }
+  .signal-dot.amber { background: var(--signal-amber); }
+  .signal-dot.green { background: var(--signal-green); box-shadow: 0 0 10px rgba(63,185,80,0.5); }
+  .signal-wire {
+    width: 2px; flex: 1;
+    background: var(--line);
+    margin-top: 4px;
+  }
+
+  .card {
+    flex: 1;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .card-head {
+    padding: 14px 18px;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  .card-head:hover { background: var(--panel-hi); }
+  .card-head-left { display: flex; flex-direction: column; gap: 2px; }
+  .week-tag {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+  .week-title { font-size: 15.5px; font-weight: 600; }
+  .card-head-right {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-mute);
+    white-space: nowrap;
+  }
+  .chevron { transition: transform 0.2s ease; color: var(--text-mute); }
+  .card.open .chevron { transform: rotate(90deg); }
+
+  .card-body {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.3s ease;
+    border-top: 1px solid var(--line);
+  }
+  .card.open .card-body { max-height: 2000px; }
+
+  .day-block { padding: 12px 18px 4px; }
+  .day-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-mute);
+    margin-bottom: 6px;
+    letter-spacing: 0.05em;
+  }
+  .deliverable {
+    margin: 10px 18px 14px;
+    padding: 10px 12px;
+    background: rgba(92, 200, 255, 0.06);
+    border-left: 2px solid var(--accent);
+    border-radius: 4px;
+    font-size: 12.5px;
+    color: var(--text-mute);
+  }
+  .deliverable b { color: var(--accent); font-weight: 600; }
+
+  .task {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 6px 0;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  .task input[type="checkbox"] {
+    appearance: none;
+    width: 17px; height: 17px;
+    border: 1.5px solid var(--line);
+    border-radius: 4px;
+    background: transparent;
+    cursor: pointer;
+    flex-shrink: 0;
+    margin-top: 2px;
+    position: relative;
+    transition: all 0.15s ease;
+  }
+  .task input[type="checkbox"]:checked {
+    background: var(--signal-green);
+    border-color: var(--signal-green);
+  }
+  .task input[type="checkbox"]:checked::after {
+    content: '';
+    position: absolute; left: 5px; top: 1px;
+    width: 4px; height: 8px;
+    border: solid #0B0E13;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+  .task label { cursor: pointer; }
+  .task.done label { color: var(--text-mute); text-decoration: line-through; text-decoration-color: var(--line); }
+  .task .stretch-tag {
+    font-family: var(--mono);
+    font-size: 9.5px;
+    color: var(--signal-amber);
+    border: 1px solid rgba(240,160,32,0.3);
+    padding: 1px 5px;
+    border-radius: 3px;
+    margin-left: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  footer {
+    text-align: center;
+    margin-top: 30px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-mute);
+  }
+  .reset-btn {
+    background: none;
+    border: 1px solid var(--line);
+    color: var(--text-mute);
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    margin-top: 10px;
+  }
+  .reset-btn:hover { border-color: var(--signal-red); color: var(--signal-red); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Line status &middot; 8-week build</div>
+    <h1>Railway Digital Twin Security Simulator</h1>
+    <div class="sub">One core task a day. Check it off, watch the signal turn green.</div>
+  </header>
+
+  <div class="rail-overall">
+    <div class="row">
+      <span class="label">OVERALL PROGRESS</span>
+      <span class="pct" id="overallPct">0%</span>
+    </div>
+    <div class="track">
+      <div class="track-fill" id="trackFill" style="width:0%"></div>
+      <div class="train" id="train" style="left:0%">🚆</div>
+    </div>
+  </div>
+
+  <div id="stations"></div>
+
+  <footer>
+    Progress saved automatically.
+    <br>
+    <button class="reset-btn" id="resetBtn">Reset all progress</button>
+  </footer>
+</div>
+
+<script>
+const DATA = [
+  {
+    week: "Week 1", title: "Skeleton network", goal: "docker-compose spins up HQ + Station A as separate segments",
+    days: [
+      { label: "MON", tasks: ["Build 2 custom bridge networks (hq-net, station-a-net)", "Spin up dummy containers (alpine/nginx) on each"] },
+      { label: "TUE", tasks: ["Add ticketing-server (simple Flask/Python app)", "Add passenger-display (static React/nginx)", "Add signal-controller (Python socket server)"] },
+      { label: "WED", tasks: ["Add soc-server container at HQ", "Add security-dashboard placeholder container"] },
+      { label: "THU", tasks: ["Restrict traffic between segments (iptables / Docker network policy)"] },
+      { label: "FRI", tasks: ["Document topology as a diagram (draw.io/Mermaid)", "Write README skeleton"] }
+    ],
+    deliverable: "docker-compose up brings up a mini 2-segment railway network you can exec into and ping between."
+  },
+  {
+    week: "Week 2", title: "Logging + monitoring", goal: "Every container's logs and metrics flow into one place",
+    days: [
+      { label: "MON", tasks: ["Deploy ELK (Elasticsearch, Logstash, Kibana) via docker-compose"] },
+      { label: "TUE", tasks: ["Ship container logs to ELK (Filebeat sidecar or logging driver)"] },
+      { label: "WED", tasks: ["Deploy Prometheus + Grafana", "Add node-exporter/cadvisor for container metrics"] },
+      { label: "THU", tasks: ["Build a Kibana dashboard: log volume per service", "Build a Grafana dashboard: CPU/network per container"] },
+      { label: "FRI", tasks: ["Buffer / catch-up day", "Fix whatever broke"] }
+    ],
+    deliverable: "One URL (Kibana) shows logs from every container, one URL (Grafana) shows live metrics."
+  },
+  {
+    week: "Week 3", title: "Detection engineering", goal: "Suricata/Zeek watching traffic, Sigma rules turning events into alerts",
+    days: [
+      { label: "MON", tasks: ["Deploy Suricata as a container monitoring the Docker bridge"] },
+      { label: "TUE", tasks: ["Deploy Zeek alongside it", "Compare what each surfaces"] },
+      { label: "WED", tasks: ["Write 2-3 basic Sigma rules (port scan, auth failure spike)", "Convert to Elasticsearch queries (pySigma / sigma-cli)"] },
+      { label: "THU", tasks: ["Feed Suricata/Zeek alerts into ELK", "Build a Kibana 'Alerts' dashboard"] },
+      { label: "FRI", tasks: ["Buffer / catch-up day"] }
+    ],
+    deliverable: "Run nmap manually, see it appear as an alert in Kibana within seconds."
+  },
+  {
+    week: "Week 4", title: "First full attack chain", goal: "attacker → attack → detection → alert → MITRE tag, end to end",
+    days: [
+      { label: "MON", tasks: ["Build an 'attacker' container (nmap, arpspoof, hydra)"] },
+      { label: "TUE", tasks: ["Run ARP spoofing attack against Station A segment"] },
+      { label: "WED", tasks: ["Confirm Suricata/Zeek catches it, alert lands in ELK"] },
+      { label: "THU", tasks: ["Tag the alert with its MITRE ATT&CK technique ID (e.g. T1557) in a lookup table"] },
+      { label: "FRI", tasks: ["Record a 2-min screen capture of the full chain"] }
+    ],
+    deliverable: "One attack, start to finish, fully working and recorded. This is your proof of concept."
+  },
+  {
+    week: "Week 5", title: "Scale attacks + backend", goal: "3-4 attack scenarios working, plus a real backend aggregating them",
+    days: [
+      { label: "MON", tasks: ["Scenario 2: credential theft / brute force (hydra vs auth-server)"] },
+      { label: "TUE", tasks: ["Scenario 3: DDoS (simple flood script vs ticketing-server)"] },
+      { label: "WED", tasks: ["Scenario 4: lateral movement (Station A → Freight Yard pivot)"] },
+      { label: "THU", tasks: ["Start Go backend API: pull alerts from Elasticsearch"] },
+      { label: "FRI", tasks: ["Backend: compute basic risk score", "Expose /incidents and /risk endpoints"] }
+    ],
+    deliverable: "4 attack scenarios detectable, a working API you can curl."
+  },
+  {
+    week: "Week 6", title: "Frontend + remaining topology", goal: "Security Dashboard goes live, Station B and Freight Yard exist",
+    days: [
+      { label: "MON", tasks: ["React dashboard: incident list view"] },
+      { label: "TUE", tasks: ["React dashboard: MITRE ATT&CK matrix + risk gauge"] },
+      { label: "WED", tasks: ["Wire dashboard to the Go API (real data, not mocked)"] },
+      { label: "THU", tasks: ["Add Station B (IoT sensor sim, auth server)", "Add Freight Yard (PLC simulator via Modbus sim, SCADA gateway stand-in)"] },
+      { label: "FRI", tasks: ["Buffer / catch-up day"] }
+    ],
+    deliverable: "A React dashboard showing live incidents from your real pipeline, full topology running."
+  },
+  {
+    week: "Week 7", title: "Containment + IaC polish", goal: "Automated response, plus Kubernetes/Terraform versions",
+    days: [
+      { label: "MON", tasks: ["Write containment script: alert of severity X → isolate container from its network"] },
+      { label: "TUE", tasks: ["Trigger containment script from the Go API"] },
+      { label: "WED", tasks: ["Convert docker-compose to a basic Kubernetes deployment (minikube/kind)", "", "STRETCH"], stretchIdx:[1] },
+      { label: "THU", tasks: ["Finish Kubernetes deployment"] },
+      { label: "FRI", tasks: ["Terraform stub for local infra provisioning", "STRETCH"], stretchIdx:[0] }
+    ],
+    deliverable: "One attack auto-contained without touching a keyboard, plus a k8s/Terraform version of the stack."
+  },
+  {
+    week: "Week 8", title: "Documentation + demo", goal: "Presentable, demo-ready project — don't skip this week",
+    days: [
+      { label: "MON", tasks: ["Architecture diagram", "Per-scenario writeup"] },
+      { label: "TUE", tasks: ["MITRE ATT&CK coverage table"] },
+      { label: "WED", tasks: ["Clean up code", "Add a couple of basic tests"] },
+      { label: "THU", tasks: ["Record 5-8 min demo video walking through 2-3 attack chains"] },
+      { label: "FRI", tasks: ["Final README", "Push to GitHub"] }
+    ],
+    deliverable: "A demo-ready project you can show in a review or interview."
+  }
+];
+
+let state = {};
+
+async function loadState() {
+  try {
+    const res = await window.storage.get('railway-twin-progress');
+    if (res && res.value) state = JSON.parse(res.value);
+  } catch (e) { state = {}; }
+}
+
+async function saveState() {
+  try { await window.storage.set('railway-twin-progress', JSON.stringify(state)); }
+  catch (e) { console.error('save failed', e); }
+}
+
+function taskKey(wi, di, ti) { return `w${wi}-d${di}-t${ti}`; }
+
+function weekProgress(wi) {
+  const week = DATA[wi];
+  let total = 0, done = 0;
+  week.days.forEach((day, di) => {
+    day.tasks.forEach((t, ti) => {
+      if (t === "" || t === "STRETCH") return;
+      total++;
+      if (state[taskKey(wi, di, ti)]) done++;
+    });
+  });
+  return { total, done };
+}
+
+function overallProgress() {
+  let total = 0, done = 0;
+  DATA.forEach((_, wi) => { const p = weekProgress(wi); total += p.total; done += p.done; });
+  return { total, done };
+}
+
+function render() {
+  const container = document.getElementById('stations');
+  container.innerHTML = '';
+  DATA.forEach((week, wi) => {
+    const prog = weekProgress(wi);
+    const pct = prog.total ? prog.done / prog.total : 0;
+    let signalClass = 'red';
+    if (pct >= 1) signalClass = 'green';
+    else if (pct > 0) signalClass = 'amber';
+
+    const stationEl = document.createElement('div');
+    stationEl.className = 'station';
+
+    const isLast = wi === DATA.length - 1;
+    stationEl.innerHTML = `
+      <div class="signal-col">
+        <div class="signal-dot ${signalClass}"></div>
+        ${isLast ? '' : '<div class="signal-wire"></div>'}
+      </div>
+      <div class="card" data-wi="${wi}">
+        <div class="card-head">
+          <div class="card-head-left">
+            <span class="week-tag">${week.week} &middot; ${week.title}</span>
+            <span class="week-title" style="font-size:12.5px; font-weight:400; color:var(--text-mute);">${week.goal}</span>
+          </div>
+          <div class="card-head-right">${prog.done}/${prog.total} <span class="chevron">&#9656;</span></div>
+        </div>
+        <div class="card-body">
+          ${week.days.map((day, di) => `
+            <div class="day-block">
+              <div class="day-label">${day.label}</div>
+              ${day.tasks.filter(t => t !== "" && t !== "STRETCH").map((t, ti) => {
+                const stretch = day.stretchIdx && day.stretchIdx.includes(ti);
+                const key = taskKey(wi, di, ti);
+                const checked = !!state[key];
+                return `
+                  <div class="task ${checked ? 'done' : ''}">
+                    <input type="checkbox" id="${key}" ${checked ? 'checked' : ''} data-key="${key}">
+                    <label for="${key}">${t}${stretch ? '<span class="stretch-tag">stretch</span>' : ''}</label>
+                  </div>`;
+              }).join('')}
+            </div>
+          `).join('')}
+          <div class="deliverable"><b>Deliverable:</b> ${week.deliverable}</div>
+        </div>
+      </div>
+    `;
+    container.appendChild(stationEl);
+  });
+
+  container.querySelectorAll('.card-head').forEach(head => {
+    head.addEventListener('click', () => {
+      head.parentElement.classList.toggle('open');
+    });
+  });
+
+  container.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+    cb.addEventListener('change', async (e) => {
+      state[e.target.dataset.key] = e.target.checked;
+      await saveState();
+      render();
+      updateOverall();
+      // reopen the card the user was working in
+      const wi = e.target.dataset.key.match(/w(\d+)-/)[1];
+      const card = document.querySelector(`.card[data-wi="${wi}"]`);
+      if (card) card.classList.add('open');
+    });
+  });
+
+  // open first incomplete week by default
+  const firstIncomplete = DATA.findIndex((_, wi) => weekProgress(wi).done < weekProgress(wi).total);
+  const targetWi = firstIncomplete === -1 ? DATA.length - 1 : firstIncomplete;
+  const targetCard = document.querySelector(`.card[data-wi="${targetWi}"]`);
+  if (targetCard) targetCard.classList.add('open');
+}
+
+function updateOverall() {
+  const { total, done } = overallProgress();
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  document.getElementById('overallPct').textContent = pct + '%';
+  document.getElementById('trackFill').style.width = pct + '%';
+  document.getElementById('train').style.left = pct + '%';
+}
+
+document.getElementById('resetBtn').addEventListener('click', async () => {
+  if (!confirm('Reset all progress? This clears every checked task.')) return;
+  state = {};
+  await saveState();
+  render();
+  updateOverall();
+});
+
+(async function init() {
+  await loadState();
+  render();
+  updateOverall();
+})();
+</script>
+</body>
+</html>

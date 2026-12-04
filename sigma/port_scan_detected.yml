@@ -1,0 +1,21 @@
+title: Port Scan Detected on Railway Network
+id: 1002
+status: experimental
+description: Detects rapid connections to multiple ports from single source — classic port scan behaviour
+author: Railway Digital Twin
+date: 2026/08/12
+tags:
+  - attack.reconnaissance
+  - attack.T1046
+logsource:
+  category: network
+  product: zeek
+detection:
+  selection:
+    source: zeek
+  timeframe: 60s
+  condition: selection | count(destination.port) by source.ip > 10
+falsepositives:
+  - Network scanners
+  - Monitoring tools
+level: medium

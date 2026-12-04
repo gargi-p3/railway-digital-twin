@@ -1,0 +1,6 @@
+alert tcp any any -> any 9000 (msg:"RAILWAY Signal Controller Access"; sid:1000001; rev:1;)
+alert http any any -> any any (msg:"RAILWAY HTTP Scan Detected"; detection_filter:track by_src, count 10, seconds 5; sid:1000002; rev:1;)
+alert dns any any -> any any (msg:"RAILWAY Suspicious DNS Query"; dns.query; content:"malware"; nocase; sid:1000003; rev:1;)
+alert tcp any any -> $HOME_NET any (msg:"RAILWAY Possible Port Scan Detected"; flags:S; threshold:type both, track by_src, count 20, seconds 5; sid:1000004; rev:1;)
+alert http any any -> any any (msg:"RAILWAY Possible Brute Force Login Attempt"; flow:to_server; http.method; content:"POST"; http.uri; content:"/login"; threshold:type both, track by_src, count 5, seconds 10; classtype:attempted-admin; sid:1000005; rev:1;)
+alert http any any -> any any (msg:"RAILWAY Possible Brute Force Login Attempt"; flow:to_server; http.method; content:"POST"; http.uri; content:"/login"; threshold:type both, track by_src, count 5, seconds 10; classtype:attempted-admin; sid:1000005; rev:1;)

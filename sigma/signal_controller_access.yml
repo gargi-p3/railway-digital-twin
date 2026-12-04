@@ -1,0 +1,19 @@
+title: Railway Signal Controller Access
+id: 1001
+status: experimental
+description: Detects any connection to the railway signal controller on port 9000
+author: Railway Digital Twin
+date: 2026/08/12
+tags:
+  - attack.initial_access
+  - attack.T1190
+logsource:
+  category: network
+  product: zeek
+detection:
+  selection:
+    destination.port: 9000
+  condition: selection
+falsepositives:
+  - Legitimate maintenance access
+level: high

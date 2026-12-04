@@ -1,0 +1,27 @@
+%YAML 1.1
+---
+default-log-dir: /var/log/suricata/
+
+outputs:
+  - eve-log:
+      enabled: yes
+      filename: eve.json
+      types:
+        - alert
+        - dns
+        - http
+        - flow
+
+af-packet:
+  - interface: br-5a8acce8aa37
+  - interface: br-abc7178742be
+
+rule-files:
+  - /etc/suricata/rules/railway.rules
+
+app-layer:
+  protocols:
+    http:
+      enabled: yes
+    dns:
+      enabled: yes

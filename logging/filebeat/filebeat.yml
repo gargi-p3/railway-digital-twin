@@ -1,0 +1,35 @@
+filebeat.inputs:
+  - type: container
+    paths:
+      - '/var/lib/docker/containers/*/*.log'
+    processors:
+      - add_docker_metadata:
+          host: "unix:///var/run/docker.sock"
+
+  - type: log
+    paths:
+      - /var/log/suricata/eve.json
+    json.keys_under_root: true
+    json.add_error_key: true
+    fields:
+      source: suricata
+    fields_under_root: true
+    processors:
+      - drop_event:
+          when:
+            not:
+              equals:
+                event_type: alert
+
+  - type: log
+    paths:
+      - /zeek-logs/*.log
+    fields:
+      source: zeek
+    fields_under_root: true
+
+output.logstash:
+  hosts: ["logstash:5044"]
+
+logging.level: info
+
