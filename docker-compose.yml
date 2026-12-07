@@ -15,7 +15,7 @@ services:
       - "6000:6000"
 
   security-dashboard:
-    build: ./hq/security-dashboard
+    build: ./hq/security-dashboard-react
     container_name: security-dashboard
     restart: unless-stopped
     networks:

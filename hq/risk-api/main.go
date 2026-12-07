@@ -147,10 +147,22 @@ func healthHandler(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
 }
 
+func enableCORS(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+		if r.Method == "OPTIONS" {
+			return
+		}
+		next(w, r)
+	}
+}
+
 func main() {
-	http.HandleFunc("/incidents", incidentsHandler)
-	http.HandleFunc("/risk", riskHandler)
-	http.HandleFunc("/health", healthHandler)
+	http.HandleFunc("/incidents", enableCORS(incidentsHandler))
+	http.HandleFunc("/risk", enableCORS(riskHandler))
+	http.HandleFunc("/health", enableCORS(healthHandler))
 	log.Println("risk-api listening on :7000")
 	log.Fatal(http.ListenAndServe(":7000", nil))
 }
