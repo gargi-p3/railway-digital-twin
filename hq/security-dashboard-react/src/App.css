@@ -67,3 +67,6 @@ td { padding: 10px 8px; border-bottom: 1px solid var(--line); }
 tr:last-child td { border-bottom: none; }
 
 .tech-pill { background: rgba(92,200,255,0.15); color: var(--accent); padding: 2px 8px; border-radius: 6px; font-size: 12px; }
+
+.status-dot-red { color: var(--red); }
+.status-dot-gray { color: var(--text-mute); }

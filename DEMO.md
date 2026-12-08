@@ -53,6 +53,34 @@ docker exec attacker hydra -l admin -P /tmp/passwords.txt ticketing-server -s 50
 
 **Say:** "The ticketing server has a weak default admin password — a realistic legacy-OT finding. Hydra brute-forces it in seconds. This is T1110, Brute Force."
 
+
+## 5b. Automated Containment (1 min)
+
+Within ~40 seconds of the brute-force attack, risk-api detects the
+high-severity alert and automatically disconnects the attacker
+container from Station A's network.
+docker logs risk-api --tail 5
+
+
+**Say:** "This isn't just detection -- the system responds automatically.
+The moment that brute-force alert fired, risk-api called the Docker
+API directly and cut the attacker off from the network. No human
+had to act."
+
+Check the dashboard's new "Automated Containment" panel at
+`localhost:8082` -- it shows the isolated host live.
+
+**Important: release it before continuing the demo, or further attack
+commands will fail (the attacker genuinely has no network path
+anymore):**
+
+curl -s localhost:7070/containment | python3 -c "import sys,json; print(json.load(sys.stdin)['containments'][-1]['container_id'])"
+
+Copy that ID, then:
+
+curl -s "localhost:7070/containment/release?id=PASTE_ID_HERE"
+
+
 ## 6. Attack Stage 3 — Lateral Movement blocked (1 min)
 
 Re-run the Step 3 connection test from the attacker container.

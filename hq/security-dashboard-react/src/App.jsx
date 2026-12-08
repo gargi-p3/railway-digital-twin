@@ -74,23 +74,52 @@ function IncidentTable({ incidents }) {
   )
 }
 
+function ContainmentPanel({ containments }) {
+  const active = containments.filter(c => c.active)
+  return (
+    <div className="panel wide">
+      <h2 className="panel-title">Automated Containment</h2>
+      {containments.length === 0 ? (
+        <p className="muted">No containment actions taken</p>
+      ) : (
+        <ul className="breakdown-list">
+          {containments.map((c) => (
+            <li key={c.container_id}>
+              <span>
+                <span className={c.active ? "status-dot-red" : "status-dot-gray"}>●</span>{' '}
+                {c.container_name} ({c.source_ip}) — {c.reason}
+              </span>
+              <span className="count-pill">{c.active ? 'ISOLATED' : 'released'}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {active.length > 0 && <p className="muted">{active.length} host(s) currently isolated from the network</p>}
+    </div>
+  )
+}
+
 function App() {
   const [risk, setRisk] = useState(null)
   const [incidents, setIncidents] = useState([])
   const [lastUpdated, setLastUpdated] = useState(null)
   const [error, setError] = useState(null)
+  const [containments, setContainments] = useState([])
 
   async function fetchData() {
     try {
-      const [riskRes, incRes] = await Promise.all([
+      const [riskRes, incRes, contRes] = await Promise.all([
         fetch(`${API_BASE}/risk`),
-        fetch(`${API_BASE}/incidents`)
+        fetch(`${API_BASE}/incidents`),
+        fetch(`${API_BASE}/containment`)
       ])
-      if (!riskRes.ok || !incRes.ok) throw new Error('API returned an error')
+      if (!riskRes.ok || !incRes.ok || !contRes.ok) throw new Error('API returned an error')
       const riskData = await riskRes.json()
       const incData = await incRes.json()
+      const contData = await contRes.json()
       setRisk(riskData)
       setIncidents(incData.incidents || [])
+      setContainments(contData.containments || [])
       setLastUpdated(new Date())
       setError(null)
     } catch (e) {
@@ -126,6 +155,7 @@ function App() {
           <MitreBreakdown risk={risk} />
         </div>
         <IncidentTable incidents={incidents} />
+        <ContainmentPanel containments={containments} />
       </main>
     </div>
   )

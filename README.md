@@ -103,6 +103,25 @@ curl localhost:7070/risk
 curl localhost:7070/incidents
 ```
 
+## Automated containment
+
+A background monitor inside `risk-api` polls Elasticsearch every 10
+seconds for severity-1 alerts. When one appears, it calls the Docker
+Engine API directly (over the mounted `/var/run/docker.sock`) to
+disconnect the offending container from `station-a-net` -- no human
+action required.
+
+- `GET /containment` -- list all containment actions, active or
+  released
+- `GET /containment/release?id=<container_id>` -- manually reconnect
+  a previously isolated container
+
+**Security note:** giving `risk-api` access to the Docker socket
+grants it full control over the Docker host, not just this project's
+containers. This is acceptable for a local, isolated dev
+environment, but a real deployment should front Docker with a
+narrowly-scoped API instead of exposing the raw socket.
+
 ## Project structure
 railway-digital-twin/
 ├── docker-compose.yml
@@ -130,7 +149,7 @@ railway-digital-twin/
 ## Roadmap (Phase 2, after review)
 
 - React security dashboard (replacing Kibana-as-dashboard)
-- Fuller risk scoring + automated containment actions
+- Fuller risk scoring (more signals beyond alert severity)
 - Station B (IoT sensors, auth server) + Freight Yard (PLC/SCADA
   simulator)
 - Kubernetes/Terraform versions of the stack

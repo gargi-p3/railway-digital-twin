@@ -75,6 +75,8 @@ services:
       - elasticsearch
     ports:
       - "7070:7000"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
 
   logstash:
     image: docker.elastic.co/logstash/logstash:8.15.0
